@@ -1,21 +1,33 @@
 import { Router } from 'express';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import * as waitlistService from '../services/waitlistService.js';
 
 const router = Router();
 
-router.get('/', authenticate, authorize('user'), async (req, res, next) => {
-  try {
-    const includeAll =
-      req.query.scope === 'all' &&
-      ['manager', 'administrator'].includes(req.auth.role);
-    res.json(await waitlistService.listWaitlist(req.auth.sub, includeAll));
-  } catch (error) {
-    next(error);
-  }
-});
+router.get(
+  '/',
+  authenticate,
+  authorize('user'),
+  query('resourceId').optional().isUUID(),
+  query('status')
+    .optional()
+    .isIn(['waiting', 'notified', 'confirmed', 'expired']),
+  validateRequest(400),
+  async (req, res, next) => {
+    try {
+      res.json(
+        await waitlistService.listWaitlist(req.auth.sub, {
+          resourceId: req.query.resourceId,
+          status: req.query.status,
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 router.post(
   '/',
@@ -33,6 +45,30 @@ router.post(
         .json(
           await waitlistService.createWaitlistEntry(req.body, req.auth.sub),
         );
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.put(
+  '/:entryId',
+  authenticate,
+  authorize('user'),
+  param('entryId').isUUID(),
+  body('desiredStart').isISO8601().toDate(),
+  body('desiredEnd').isISO8601().toDate(),
+  body('requirements').isObject(),
+  validateRequest(),
+  async (req, res, next) => {
+    try {
+      res.json(
+        await waitlistService.updateWaitlistEntry(
+          req.params.entryId,
+          req.body,
+          req.auth.sub,
+        ),
+      );
     } catch (error) {
       next(error);
     }

@@ -86,6 +86,8 @@ variables. Existing role-based resource permissions are enforced server-side.
 - `POST /api/resources`, `PUT /api/resources/:resourceId`, and
   `DELETE /api/resources/:resourceId` (manager/administrator only)
 - `POST /api/resources/:resourceId/restore` (manager/administrator only)
+- `GET /api/waitlist?resourceId=...&status=...`, `POST /api/waitlist`,
+  `PUT /api/waitlist/:entryId`, and `DELETE /api/waitlist/:entryId` (user only)
 
 DELETE archives a resource (`is_active = false`) rather than physically
 deleting it. Active and upcoming reservations prevent archiving. Archived
@@ -93,5 +95,10 @@ resources remain in PostgreSQL for historical references but are excluded from
 catalog results. Session cookies are HttpOnly and validated against the
 current database account on each authenticated request, so role changes and
 account deactivation take effect immediately.
+
+Waitlist positions are calculated per resource from creation time and entry ID;
+only waiting entries have a position. Users can update or withdraw their
+waiting/notified preferences. A slot-available notification is sent only when
+the entire requested interval is free of active reservations and maintenance.
 
 Run API tests with `npm.cmd test`.

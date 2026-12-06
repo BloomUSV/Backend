@@ -923,6 +923,8 @@ paths:
                   updatedAt: '2025-06-10T12:00:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/ServerError'
     post:
@@ -949,6 +951,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '422':
           $ref: '#/components/responses/ValidationError'
         '500':
@@ -988,6 +992,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '422':
           $ref: '#/components/responses/ValidationError'
         '500':
@@ -1358,13 +1364,28 @@ components:
       enum: [available, unavailable, maintenance]
     ReservationState:
       type: string
-      enum: [pending, confirmed, in_progress, completed, cancelled, rejected, expired]
+      enum:
+        [
+          pending,
+          confirmed,
+          in_progress,
+          completed,
+          cancelled,
+          rejected,
+          expired,
+        ]
     WaitlistState:
       type: string
       enum: [waiting, notified, confirmed, expired]
     NotificationType:
       type: string
-      enum: [booking_confirmed, booking_cancelled, slot_available, resource_maintenance]
+      enum:
+        [
+          booking_confirmed,
+          booking_cancelled,
+          slot_available,
+          resource_maintenance,
+        ]
 
     User:
       type: object
@@ -1426,7 +1447,19 @@ components:
     Resource:
       type: object
       additionalProperties: false
-      required: [id, name, type, description, location, state, specifications, isActive, createdAt, updatedAt]
+      required:
+        [
+          id,
+          name,
+          type,
+          description,
+          location,
+          state,
+          specifications,
+          isActive,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
           type: string
@@ -1514,7 +1547,18 @@ components:
     Reservation:
       type: object
       additionalProperties: false
-      required: [id, userId, resourceId, startsAt, endsAt, purpose, status, createdAt, updatedAt]
+      required:
+        [
+          id,
+          userId,
+          resourceId,
+          startsAt,
+          endsAt,
+          purpose,
+          status,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
           type: string
@@ -1598,7 +1642,8 @@ components:
       properties:
         status:
           type: string
-          enum: [confirmed, cancelled, rejected, in_progress, completed, expired]
+          enum:
+            [confirmed, cancelled, rejected, in_progress, completed, expired]
     ReservationList:
       type: object
       additionalProperties: false
@@ -1613,7 +1658,8 @@ components:
     CalendarEvent:
       type: object
       additionalProperties: false
-      required: [id, resourceId, resourceName, reservationId, startsAt, endsAt, status]
+      required:
+        [id, resourceId, resourceName, reservationId, startsAt, endsAt, status]
       properties:
         id:
           type: string
@@ -1639,7 +1685,19 @@ components:
     WaitlistEntry:
       type: object
       additionalProperties: false
-      required: [id, userId, resourceId, desiredStart, desiredEnd, requirements, status, position, createdAt, updatedAt]
+      required:
+        [
+          id,
+          userId,
+          resourceId,
+          desiredStart,
+          desiredEnd,
+          requirements,
+          status,
+          position,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
           type: string
@@ -1663,8 +1721,13 @@ components:
           $ref: '#/components/schemas/WaitlistState'
         position:
           type: integer
+          nullable: true
           minimum: 1
-          description: Derived from queue order; not stored in the database.
+          description: Derived from queue order for waiting entries.
+        resourceName:
+          type: string
+          nullable: true
+          description: Present in API responses to identify the resource.
         createdAt:
           type: string
           format: date-time
@@ -1864,7 +1927,14 @@ components:
     AdminSummary:
       type: object
       additionalProperties: false
-      required: [activeUsers, activeManagers, activeResources, unavailableResources, pendingApprovals]
+      required:
+        [
+          activeUsers,
+          activeManagers,
+          activeResources,
+          unavailableResources,
+          pendingApprovals,
+        ]
       properties:
         activeUsers:
           type: integer
