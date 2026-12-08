@@ -14,6 +14,7 @@ router.get(
   '/',
   query('page').optional().isInt({ min: 1 }),
   query('pageSize').optional().isInt({ min: 1, max: 100 }),
+  query('search').optional().isString().trim().isLength({ max: 200 }),
   validateRequest(400),
   getUsers,
 );

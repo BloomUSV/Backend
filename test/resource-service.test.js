@@ -51,12 +51,16 @@ const resource = {
 };
 
 test('lists active resources with OpenAPI pagination metadata', async () => {
+  let queryOptions;
   await withStubs(
     [
       [
         Resource,
         'findAndCountAll',
-        async () => ({ count: 1, rows: [resource] }),
+        async (options) => {
+          queryOptions = options;
+          return { count: 1, rows: [resource] };
+        },
       ],
     ],
     async () => {
@@ -72,6 +76,10 @@ test('lists active resources with OpenAPI pagination metadata', async () => {
         totalItems: 1,
         totalPages: 1,
       });
+      assert.deepEqual(queryOptions.order, [
+        ['name', 'ASC'],
+        ['id', 'ASC'],
+      ]);
     },
   );
 });
@@ -121,6 +129,57 @@ test('search includes JSON specifications and treats wildcard characters literal
       const searchConditions = queryOptions.where[Op.or];
       assert.equal(searchConditions.length, 4);
       assert.equal(searchConditions[0].name[Op.iLike], '%laser\\%\\_unit%');
+    },
+  );
+});
+
+test('resource search escapes backslashes as literal characters', async () => {
+  let queryOptions;
+  await withStubs(
+    [
+      [
+        Resource,
+        'findAndCountAll',
+        async (options) => {
+          queryOptions = options;
+          return { count: 0, rows: [] };
+        },
+      ],
+    ],
+    async () => {
+      await resourceService.listResources({ search: 'folder\\laser%_unit' });
+
+      const searchConditions = queryOptions.where[Op.or];
+      assert.equal(
+        searchConditions[0].name[Op.iLike],
+        '%folder\\\\laser\\%\\_unit%',
+      );
+    },
+  );
+});
+
+test('resource pagination uses an ID tie-breaker for identical names', async () => {
+  let queryOptions;
+  await withStubs(
+    [
+      [
+        Resource,
+        'findAndCountAll',
+        async (options) => {
+          queryOptions = options;
+          return { count: 0, rows: [] };
+        },
+      ],
+    ],
+    async () => {
+      await resourceService.listResources({ page: '2', pageSize: '1' });
+
+      assert.deepEqual(queryOptions.order, [
+        ['name', 'ASC'],
+        ['id', 'ASC'],
+      ]);
+      assert.equal(queryOptions.limit, 1);
+      assert.equal(queryOptions.offset, 1);
     },
   );
 });

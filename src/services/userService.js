@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import { User } from '../models/index.js';
 import { ApiError } from '../errors/ApiError.js';
 
@@ -11,14 +12,26 @@ const USER_ATTRIBUTES = [
   'updatedAt',
 ];
 
-export async function listUsers({ page, pageSize }) {
+export async function listUsers({ page, pageSize, search }) {
   const normalizedPage = Number(page || 1);
   const normalizedPageSize = Number(pageSize || 20);
+  const where = {};
+  if (search?.trim()) {
+    const searchPattern = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`;
+    where[Op.or] = ['fullName', 'email'].map((field) => ({
+      [field]: { [Op.iLike]: searchPattern },
+    }));
+  }
+
   const { count, rows } = await User.findAndCountAll({
     attributes: USER_ATTRIBUTES,
+    where,
     limit: normalizedPageSize,
     offset: (normalizedPage - 1) * normalizedPageSize,
-    order: [['createdAt', 'DESC']],
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
   });
 
   return {

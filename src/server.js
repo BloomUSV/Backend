@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import app from './app.js';
 import { sequelize } from './config/database.js';
+import { startReservationLifecycleJob } from './services/reservationLifecycleJob.js';
 
 const port = Number(process.env.PORT || 3001);
 
@@ -10,6 +11,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 
 try {
   await sequelize.authenticate();
+  startReservationLifecycleJob();
   app.listen(port, () => {
     console.info(`Research Resource Manager API listening on port ${port}.`);
   });

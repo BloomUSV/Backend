@@ -152,6 +152,42 @@ test('the current-user endpoint rejects an invalid JWT cookie', async () => {
   assert.equal(response.body.code, 'UNAUTHORIZED');
 });
 
+test('the current-user endpoint rejects expired, tampered, and unknown-account tokens', async () => {
+  const expiredToken = jwt.sign({}, process.env.JWT_SECRET, {
+    subject: userId,
+    expiresIn: -1,
+  });
+  const validToken = jwt.sign({}, process.env.JWT_SECRET, {
+    subject: userId,
+  });
+  const [header, payload, signature] = validToken.split('.');
+  const tamperedSignature = `${signature[0] === 'a' ? 'b' : 'a'}${signature.slice(1)}`;
+  const tamperedToken = `${header}.${payload}.${tamperedSignature}`;
+
+  for (const token of [expiredToken, tamperedToken]) {
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `rrm.accessToken=${token}`);
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.code, 'UNAUTHORIZED');
+  }
+
+  const originalFindByPk = User.findByPk;
+  User.findByPk = async () => null;
+
+  try {
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `rrm.accessToken=${validToken}`);
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.code, 'UNAUTHORIZED');
+  } finally {
+    User.findByPk = originalFindByPk;
+  }
+});
+
 test('the current-user endpoint returns a sanitized profile for a valid JWT', async () => {
   const originalFindByPk = User.findByPk;
   const user = {

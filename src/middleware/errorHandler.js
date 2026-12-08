@@ -22,6 +22,13 @@ export function errorHandler(error, req, res, next) {
     });
   }
 
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Corpul cererii depășește limita permisă de 1 MB.',
+    });
+  }
+
   if (
     error?.name === 'SequelizeExclusionConstraintError' ||
     error?.parent?.code === '23P01'

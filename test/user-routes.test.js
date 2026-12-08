@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import jwt from 'jsonwebtoken';
+import { Op } from 'sequelize';
 import request from 'supertest';
 
 process.env.DATABASE_URL =
@@ -68,6 +69,10 @@ test('administrators can list users without exposing password hashes', async () 
   };
   User.findAndCountAll = async (options) => {
     assert.equal(options.attributes.includes('passwordHash'), false);
+    assert.deepEqual(options.order, [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ]);
     return { count: 1, rows: [safeUser] };
   };
 
@@ -86,6 +91,62 @@ test('administrators can list users without exposing password hashes', async () 
         totalItems: 1,
         totalPages: 1,
       });
+    });
+  } finally {
+    User.findAndCountAll = originalFindAndCountAll;
+  }
+});
+
+test('administrator user pagination applies the requested page offset', async () => {
+  const originalFindAndCountAll = User.findAndCountAll;
+  User.findAndCountAll = async (options) => {
+    assert.equal(options.limit, 2);
+    assert.equal(options.offset, 2);
+    assert.deepEqual(options.order, [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ]);
+    return { count: 5, rows: [] };
+  };
+
+  try {
+    await withRole('administrator', async (cookie) => {
+      const response = await request(app)
+        .get('/api/users?page=2&pageSize=2')
+        .set('Cookie', cookie);
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.pagination, {
+        page: 2,
+        pageSize: 2,
+        totalItems: 5,
+        totalPages: 3,
+      });
+    });
+  } finally {
+    User.findAndCountAll = originalFindAndCountAll;
+  }
+});
+
+test('administrators can search users by name or email', async () => {
+  const originalFindAndCountAll = User.findAndCountAll;
+  User.findAndCountAll = async (options) => {
+    assert.deepEqual(options.where[Op.or], [
+      { fullName: { [Op.iLike]: '%ana\\%\\_%' } },
+      { email: { [Op.iLike]: '%ana\\%\\_%' } },
+    ]);
+    return { count: 0, rows: [] };
+  };
+
+  try {
+    await withRole('administrator', async (cookie) => {
+      const response = await request(app)
+        .get('/api/users')
+        .query({ search: 'ana%_' })
+        .set('Cookie', cookie);
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.pagination.totalItems, 0);
     });
   } finally {
     User.findAndCountAll = originalFindAndCountAll;
