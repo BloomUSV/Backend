@@ -108,7 +108,10 @@ async function listResourcesByStatus(query, isActive) {
 
   const { count, rows } = await Resource.findAndCountAll({
     where,
-    order: [['name', 'ASC']],
+    order: [
+      ['name', 'ASC'],
+      ['id', 'ASC'],
+    ],
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });

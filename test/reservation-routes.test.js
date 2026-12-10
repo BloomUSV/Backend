@@ -51,12 +51,13 @@ async function withRole(role, callback) {
 test('manager can confirm a pending reservation through the API', async () => {
   const originalFindByPk = Reservation.findByPk;
   const originalCreate = Notification.create;
+  const startsAt = new Date(Date.now() + 60 * 60 * 1000);
   const reservation = {
     id: reservationId,
     userId: 'user-1',
     resourceId: 'resource-1',
-    startsAt: new Date('2026-12-01T10:00:00Z'),
-    endsAt: new Date('2026-12-01T11:00:00Z'),
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 60 * 60 * 1000),
     status: 'pending',
     reviewedBy: null,
     update: async function (values) {

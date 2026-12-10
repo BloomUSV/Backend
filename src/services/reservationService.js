@@ -273,6 +273,14 @@ export async function reviewReservation(id, status, actor) {
       'Rezervarea nu mai poate fi evaluată.',
     );
   }
+  if (new Date(reservation.startsAt) <= new Date()) {
+    await reservation.update({ status: 'expired' });
+    throw new ApiError(
+      409,
+      'RESERVATION_EXPIRED',
+      'Rezervarea a expirat și nu mai poate fi evaluată.',
+    );
+  }
   await reservation.update({
     status,
     reviewedBy: actor.sub,

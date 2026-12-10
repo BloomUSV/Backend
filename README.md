@@ -101,4 +101,10 @@ only waiting entries have a position. Users can update or withdraw their
 waiting/notified preferences. A slot-available notification is sent only when
 the entire requested interval is free of active reservations and maintenance.
 
+Pending reservations that reach their start time without manager approval are
+marked `expired`. The API processes these transitions at startup and once per
+minute; expired reservations are physically deleted 24 hours after their
+scheduled start time. Notifications remain available, with their reservation
+reference cleared by the database.
+
 Run API tests with `npm.cmd test`.

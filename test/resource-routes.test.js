@@ -200,12 +200,38 @@ test('login returns the user and sets an HttpOnly session cookie', async () => {
 test('logout clears the session cookie', async () => {
   const response = await request(app)
     .post('/api/auth/logout')
+    .set('Cookie', 'rrm.accessToken=stale-session')
     .set('Origin', 'http://localhost:8443');
 
   assert.equal(response.status, 204);
   assert.equal(response.headers['set-cookie'].length, 2);
   assert.match(response.headers['set-cookie'][0], /Path=\//i);
   assert.match(response.headers['set-cookie'][1], /Path=\/api/i);
+
+  const repeatedResponse = await request(app)
+    .post('/api/auth/logout')
+    .set('Origin', 'http://localhost:8443');
+
+  assert.equal(repeatedResponse.status, 204);
+});
+
+test('malformed and oversized JSON bodies return client errors', async () => {
+  const malformedResponse = await request(app)
+    .post('/api/auth/logout')
+    .set('Content-Type', 'application/json')
+    .send('{"broken":');
+
+  assert.equal(malformedResponse.status, 400);
+  assert.equal(malformedResponse.body.code, 'BAD_REQUEST');
+
+  const oversizedBody = JSON.stringify({ value: 'x'.repeat(1024 * 1024) });
+  const oversizedResponse = await request(app)
+    .post('/api/auth/logout')
+    .set('Content-Type', 'application/json')
+    .send(oversizedBody);
+
+  assert.equal(oversizedResponse.status, 413);
+  assert.equal(oversizedResponse.body.code, 'PAYLOAD_TOO_LARGE');
 });
 
 test('resource creation requires an authenticated privileged user', async () => {
