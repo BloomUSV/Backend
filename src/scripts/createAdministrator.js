@@ -25,6 +25,7 @@ async function createAdministrator() {
     passwordHash,
     role: 'administrator',
     isActive: true,
+    emailVerified: true,
   });
 
   console.info(`Administrator account created for ${ADMIN_EMAIL}.`);

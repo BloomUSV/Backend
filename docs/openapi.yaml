@@ -13,8 +13,8 @@ info:
 
     Database alignment:
     `users`, `resources`, `reservations`, `waitlist_entries`, `notifications`,
-    `feedback`, `resource_rules`, and `maintenance_blocks`. JSON properties
-    use camelCase while mapping to the database's snake_case columns.
+    `email_outbox`, `feedback`, `resource_rules`, and `maintenance_blocks`.
+    JSON properties use camelCase while mapping to the database's snake_case columns.
     `maintenance_blocks` has no corresponding maintenance-management UI or
     endpoint in this contract. The UI also contains no password-reset flow,
     resource-specific rule editor, or user-management screen.
@@ -78,6 +78,7 @@ paths:
                   id: 8b28915c-fc35-4f90-b03b-5cf41a95a66d
                   fullName: Andrei Ionescu
                   email: andrei.ionescu@usv.ro
+                  emailVerified: true
                   role: user
                   isActive: true
                   createdAt: '2025-01-15T10:00:00Z'
@@ -101,7 +102,9 @@ paths:
       description: |
         Registration always assigns the user role. Privileged roles can only
         be assigned by an administrator through PATCH /users/{userId}.
-        Passwords are stored as bcrypt hashes and never returned.
+        Passwords are stored as bcrypt hashes and never returned. New users
+        can use the application immediately; email notifications wait until
+        the address is confirmed.
       security: []
       requestBody:
         required: true
@@ -131,7 +134,7 @@ paths:
               password: example-password-12
       responses:
         '201':
-          description: Account created with the user role.
+          description: Account created with the user role and a queued confirmation email.
           content:
             application/json:
               schema:
@@ -148,6 +151,62 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/verify-email:
+    post:
+      tags: [Authentication]
+      operationId: verifyEmail
+      summary: Confirm an email address
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  minLength: 32
+                  maxLength: 128
+      responses:
+        '200':
+          description: Email address confirmed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verified]
+                properties:
+                  verified:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/email-verification/resend:
+    post:
+      tags: [Authentication]
+      operationId: resendEmailVerification
+      summary: Resend the current user's email confirmation link
+      security:
+        - cookieAuth: []
+      responses:
+        '202':
+          description: Request accepted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1396,7 +1455,8 @@ components:
     User:
       type: object
       additionalProperties: false
-      required: [id, fullName, email, role, isActive, createdAt, updatedAt]
+      required:
+        [id, fullName, email, emailVerified, role, isActive, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1408,6 +1468,8 @@ components:
           type: string
           format: email
           maxLength: 320
+        emailVerified:
+          type: boolean
         role:
           $ref: '#/components/schemas/UserRole'
         isActive:
@@ -1423,6 +1485,7 @@ components:
         id: 8b28915c-fc35-4f90-b03b-5cf41a95a66d
         fullName: Andrei Ionescu
         email: andrei.ionescu@usv.ro
+        emailVerified: true
         role: user
         isActive: true
         createdAt: '2025-01-15T10:00:00Z'

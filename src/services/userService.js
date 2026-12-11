@@ -6,6 +6,7 @@ const USER_ATTRIBUTES = [
   'id',
   'fullName',
   'email',
+  'emailVerified',
   'role',
   'isActive',
   'createdAt',

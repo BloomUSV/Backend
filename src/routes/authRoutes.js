@@ -6,6 +6,8 @@ import {
   loginUser,
   logoutUser,
   registerUser,
+  resendEmailVerificationMessage,
+  verifyEmailAddress,
 } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
 import { rejectUnknownFields } from '../middleware/rejectUnknownFields.js';
@@ -43,6 +45,20 @@ const registerRateLimit = rateLimit({
   },
 });
 
+const verificationRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    console.warn('Email verification rate limit exceeded.');
+    res.status(429).json({
+      code: 'RATE_LIMITED',
+      message: 'Prea multe solicitări. Încearcă din nou mai târziu.',
+    });
+  },
+});
+
 router.post(
   '/register',
   registerRateLimit,
@@ -69,6 +85,26 @@ router.post(
     .withMessage('Parola nu poate depăși 72 de octeți.'),
   validateRequest(),
   registerUser,
+);
+
+router.post(
+  '/verify-email',
+  verificationRateLimit,
+  rejectUnknownFields(['token']),
+  body('token')
+    .isString()
+    .isLength({ min: 32, max: 128 })
+    .withMessage('Linkul de confirmare nu este valid.'),
+  validateRequest(),
+  verifyEmailAddress,
+);
+
+router.post(
+  '/email-verification/resend',
+  authenticate,
+  verificationRateLimit,
+  rejectUnknownFields([]),
+  resendEmailVerificationMessage,
 );
 
 router.post(

@@ -65,11 +65,17 @@ CREATE TABLE users (
     password_hash   VARCHAR(255) NOT NULL,
     role            app_user_role NOT NULL DEFAULT 'user',
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    email_verified  BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verification_token_hash CHAR(64),
+    email_verification_expires_at TIMESTAMPTZ,
+    email_verification_sent_at TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT users_full_name_not_blank CHECK (btrim(full_name) <> ''),
     CONSTRAINT users_email_not_blank CHECK (btrim(email) <> ''),
-    CONSTRAINT users_password_hash_not_blank CHECK (btrim(password_hash) <> '')
+    CONSTRAINT users_password_hash_not_blank CHECK (btrim(password_hash) <> ''),
+    CONSTRAINT users_verification_token_hash_unique
+        UNIQUE (email_verification_token_hash)
 );
 
 CREATE TABLE resources (
@@ -151,6 +157,32 @@ CREATE TABLE notifications (
     CONSTRAINT notifications_reservation_fk
         FOREIGN KEY (reservation_id) REFERENCES reservations (id) ON DELETE SET NULL
 );
+
+CREATE TABLE email_outbox (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    notification_id     UUID UNIQUE,
+    recipient_email     VARCHAR(320) NOT NULL,
+    payload_encrypted   TEXT,
+    payload_iv          CHAR(24),
+    payload_auth_tag    CHAR(32),
+    status              VARCHAR(20) NOT NULL DEFAULT 'pending',
+    attempts            INTEGER NOT NULL DEFAULT 0,
+    available_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at             TIMESTAMPTZ,
+    last_error          VARCHAR(1000),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT email_outbox_status_check
+        CHECK (status IN ('pending', 'processing', 'sent', 'failed')),
+    CONSTRAINT email_outbox_attempts_check CHECK (attempts >= 0),
+    CONSTRAINT email_outbox_recipient_not_blank CHECK (btrim(recipient_email) <> ''),
+    CONSTRAINT email_outbox_notification_fk
+        FOREIGN KEY (notification_id) REFERENCES notifications (id) ON DELETE CASCADE
+);
+
+CREATE INDEX email_outbox_pending_idx
+    ON email_outbox (available_at, created_at)
+    WHERE status IN ('pending', 'processing');
 
 CREATE TABLE feedback (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),

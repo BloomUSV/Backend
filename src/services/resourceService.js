@@ -2,11 +2,11 @@ import { Op, cast, col, where as sequelizeWhere } from 'sequelize';
 import { ApiError } from '../errors/ApiError.js';
 import {
   MaintenanceBlock,
-  Notification,
   Reservation,
   Resource,
   User,
 } from '../models/index.js';
+import { createNotification } from './notificationCreationService.js';
 
 const ACTIVE_RESERVATION_STATES = ['pending', 'confirmed', 'in_progress'];
 
@@ -215,7 +215,7 @@ export async function updateResource(resourceId, input) {
       raw: true,
     });
     for (const reservation of reservations) {
-      await Notification.create({
+      await createNotification({
         userId: reservation.userId,
         reservationId: reservation.id,
         message: 'Resursa rezervată este temporar indisponibilă.',

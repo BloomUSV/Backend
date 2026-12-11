@@ -2,11 +2,11 @@ import { Op } from 'sequelize';
 import { ApiError } from '../errors/ApiError.js';
 import {
   MaintenanceBlock,
-  Notification,
   Reservation,
   Resource,
   WaitlistEntry,
 } from '../models/index.js';
+import { createNotification } from './notificationCreationService.js';
 
 export async function notifyWaitlistAvailable(resourceId, start, end) {
   const resource = await Resource.findOne({
@@ -55,7 +55,7 @@ export async function notifyWaitlistAvailable(resourceId, start, end) {
     }
 
     await entry.update({ status: 'notified' });
-    await Notification.create({
+    await createNotification({
       userId: entry.userId,
       message: 'Intervalul solicitat pentru resursă este acum disponibil.',
       type: 'slot_available',
@@ -75,7 +75,7 @@ export async function notifyWaitlistMaintenance(resourceId, start, end) {
     },
   });
   for (const entry of entries) {
-    await Notification.create({
+    await createNotification({
       userId: entry.userId,
       message:
         'Intervalul solicitat este temporar indisponibil din cauza unei mentenanțe.',

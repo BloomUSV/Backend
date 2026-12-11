@@ -2,12 +2,12 @@ import { Op } from 'sequelize';
 import { ApiError } from '../errors/ApiError.js';
 import {
   MaintenanceBlock,
-  Notification,
   Reservation,
   Resource,
   User,
   WaitlistEntry,
 } from '../models/index.js';
+import { createNotification } from './notificationCreationService.js';
 import { notifyWaitlistAvailable } from './waitlistService.js';
 
 const ACTIVE = ['pending', 'confirmed', 'in_progress'];
@@ -206,7 +206,7 @@ export async function updateReservation(id, input, actor) {
     purpose: input.purpose?.trim() ?? reservation.purpose,
     teamName: input.teamName?.trim() ?? reservation.teamName,
   });
-  await Notification.create({
+  await createNotification({
     userId: reservation.userId,
     reservationId: reservation.id,
     message: 'Data sau intervalul rezervării tale a fost modificat.',
@@ -237,7 +237,7 @@ export async function cancelReservation(id, actor) {
   const start = reservation.startsAt;
   const end = reservation.endsAt;
   await reservation.update({ status: 'cancelled' });
-  await Notification.create({
+  await createNotification({
     userId: reservation.userId,
     reservationId: reservation.id,
     message: 'Rezervarea ta a fost anulată.',
@@ -287,14 +287,14 @@ export async function reviewReservation(id, status, actor) {
   });
 
   if (status === 'confirmed') {
-    await Notification.create({
+    await createNotification({
       userId: reservation.userId,
       reservationId: reservation.id,
       message: 'Rezervarea ta a fost confirmată.',
       type: 'booking_confirmed',
     });
   } else {
-    await Notification.create({
+    await createNotification({
       userId: reservation.userId,
       reservationId: reservation.id,
       message: 'Rezervarea ta a fost respinsă.',

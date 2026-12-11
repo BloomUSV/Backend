@@ -6,15 +6,20 @@ process.env.DATABASE_URL =
   'postgres://postgres:postgres@localhost:5432/research_resource_manager';
 
 let models;
+let sequelize;
 let reservationService;
 
 before(async () => {
   models = await import('../src/models/index.js');
+  sequelize = (await import('../src/config/database.js')).sequelize;
   reservationService = await import('../src/services/reservationService.js');
 });
 
 async function withStubs(stubs, callback) {
   const originals = stubs.map(([model, key]) => [model, key, model[key]]);
+  const originalTransaction = sequelize.transaction;
+  sequelize.transaction = async (handler) =>
+    handler({ LOCK: { UPDATE: 'UPDATE' } });
   stubs.forEach(([model, key, implementation]) => {
     model[key] = implementation;
   });
@@ -24,6 +29,7 @@ async function withStubs(stubs, callback) {
     originals.forEach(([model, key, original]) => {
       model[key] = original;
     });
+    sequelize.transaction = originalTransaction;
   }
 }
 
@@ -162,6 +168,7 @@ test('reservation updates enforce ownership and eligible statuses', async () => 
         [models.Reservation, 'findOne', async () => null],
         [models.MaintenanceBlock, 'findOne', async () => null],
         [models.Notification, 'create', async (input) => input],
+        [models.User, 'findByPk', async () => null],
       ],
       async () => {
         const result = await reservationService.updateReservation(
@@ -244,7 +251,11 @@ test('only active reservations can be cancelled by their owner', async () => {
       [
         [models.Reservation, 'findByPk', async () => reservation],
         [models.Notification, 'create', async (input) => input],
+        [models.Resource, 'findOne', async () => ({ state: 'available' })],
+        [models.Reservation, 'findOne', async () => null],
+        [models.MaintenanceBlock, 'findOne', async () => null],
         [models.WaitlistEntry, 'findAll', async () => []],
+        [models.User, 'findByPk', async () => null],
       ],
       async () => {
         const result = await reservationService.cancelReservation(
@@ -296,7 +307,11 @@ test('managers can cancel active reservations owned by another user', async () =
     [
       [models.Reservation, 'findByPk', async () => reservation],
       [models.Notification, 'create', async (input) => input],
+      [models.Resource, 'findOne', async () => ({ state: 'available' })],
+      [models.Reservation, 'findOne', async () => null],
+      [models.MaintenanceBlock, 'findOne', async () => null],
       [models.WaitlistEntry, 'findAll', async () => []],
+      [models.User, 'findByPk', async () => null],
     ],
     async () => {
       const result = await reservationService.cancelReservation(
@@ -335,6 +350,7 @@ test('manager approval confirms a pending reservation and notifies its owner', a
           return input;
         },
       ],
+      [models.User, 'findByPk', async () => null],
     ],
     async () => {
       const result = await reservationService.reviewReservation(
@@ -479,6 +495,10 @@ test('cancelling a booking changes status and creates a notification', async () 
           return [];
         },
       ],
+      [models.User, 'findByPk', async () => null],
+      [models.Resource, 'findOne', async () => ({ state: 'available' })],
+      [models.Reservation, 'findOne', async () => null],
+      [models.MaintenanceBlock, 'findOne', async () => null],
     ],
     async () => {
       const result = await reservationService.cancelReservation(
