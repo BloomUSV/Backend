@@ -15,6 +15,7 @@ let Reservation;
 let Resource;
 let User;
 let WaitlistEntry;
+let sequelize;
 
 before(async () => {
   const models = await import('../src/models/index.js');
@@ -24,6 +25,7 @@ before(async () => {
   Resource = models.Resource;
   User = models.User;
   WaitlistEntry = models.WaitlistEntry;
+  sequelize = (await import('../src/config/database.js')).sequelize;
   app = (await import('../src/app.js')).default;
 });
 
@@ -32,11 +34,14 @@ const reservationId = '29fe1434-a3ef-43be-a0fc-2ab4b52dd332';
 
 async function withRole(role, callback) {
   const originalFindByPk = User.findByPk;
+  const originalTransaction = sequelize.transaction;
   User.findByPk = async (id) => ({
     id,
     role,
     isActive: true,
   });
+  sequelize.transaction = async (handler) =>
+    handler({ LOCK: { UPDATE: 'UPDATE' } });
   const token = jwt.sign({ role: 'user' }, process.env.JWT_SECRET, {
     subject: managerId,
   });
@@ -45,6 +50,7 @@ async function withRole(role, callback) {
     await callback(`rrm.accessToken=${token}`);
   } finally {
     User.findByPk = originalFindByPk;
+    sequelize.transaction = originalTransaction;
   }
 }
 

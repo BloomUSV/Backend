@@ -34,11 +34,39 @@ export const User = sequelize.define(
       defaultValue: true,
       field: 'is_active',
     },
+    emailVerified: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'email_verified',
+    },
+    emailVerificationTokenHash: {
+      type: DataTypes.STRING(64),
+      allowNull: true,
+      field: 'email_verification_token_hash',
+    },
+    emailVerificationExpiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'email_verification_expires_at',
+    },
+    emailVerificationSentAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'email_verification_sent_at',
+    },
   },
   {
     tableName: 'users',
     defaultScope: {
-      attributes: { exclude: ['passwordHash'] },
+      attributes: {
+        exclude: [
+          'passwordHash',
+          'emailVerificationTokenHash',
+          'emailVerificationExpiresAt',
+          'emailVerificationSentAt',
+        ],
+      },
     },
   },
 );
@@ -241,6 +269,12 @@ export const Notification = sequelize.define(
       defaultValue: false,
       field: 'is_read',
     },
+    emailSent: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'email_sent',
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: false,
@@ -252,6 +286,71 @@ export const Notification = sequelize.define(
     tableName: 'notifications',
     timestamps: false,
   },
+);
+
+export const EmailOutbox = sequelize.define(
+  'EmailOutbox',
+  {
+    id: {
+      type: DataTypes.UUID,
+      primaryKey: true,
+      defaultValue: DataTypes.UUIDV4,
+    },
+    notificationId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      unique: true,
+      field: 'notification_id',
+      references: { model: 'notifications', key: 'id' },
+    },
+    recipientEmail: {
+      type: DataTypes.STRING(320),
+      allowNull: false,
+      field: 'recipient_email',
+    },
+    payloadEncrypted: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+      field: 'payload_encrypted',
+    },
+    payloadIv: {
+      type: DataTypes.STRING(32),
+      allowNull: true,
+      field: 'payload_iv',
+    },
+    payloadAuthTag: {
+      type: DataTypes.STRING(32),
+      allowNull: true,
+      field: 'payload_auth_tag',
+    },
+    status: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: 'pending',
+    },
+    attempts: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    availableAt: {
+      type: DataTypes.DATE,
+      allowNull: false,
+      defaultValue: DataTypes.NOW,
+      field: 'available_at',
+    },
+    sentAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'sent_at',
+    },
+    lastError: {
+      type: DataTypes.STRING(1000),
+      allowNull: true,
+      field: 'last_error',
+    },
+  },
+  { tableName: 'email_outbox', underscored: true },
 );
 
 export const Feedback = sequelize.define(

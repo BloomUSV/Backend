@@ -16,16 +16,30 @@ follow `docs/openapi.yaml`; the database schema is in
    ```
 
    You can also create the database and execute the SQL file using pgAdmin or
-   DBeaver. This schema is the initial database setup; the API does not run
-   `sequelize.sync()` or create tables at startup. The SQL creates the full
-   schema, including the resource, user, reservation, enum, extension, and
-   constraint definitions.
+   DBeaver.    This schema is the initial database setup; the API does not run
+   `sequelize.sync()` or create tables at startup. For an existing database,
+   apply `docs/email-notification-migration.sql` once instead of recreating the
+   schema:
+
+   ```powershell
+   psql -U your_db_user -d research_resource_manager -f .\docs\email-notification-migration.sql
+   ```
 
 2. In PowerShell, change to this directory and run
    `Copy-Item .env.example .env`. Edit `DATABASE_URL` with your PostgreSQL
    username and password, URL-encoding special characters in the password.
    Set `JWT_SECRET` to a random value of at least 32 characters. Keep `.env`
-   local; never commit credentials.
+   local; never commit credentials. For local development, leave
+   `EMAIL_DELIVERY_MODE=console`; verification links will be printed in the
+   backend terminal instead of sent. To send real email through Gmail, enable
+   2-Step Verification on the Google account, create an
+   [App Password](https://myaccount.google.com/apppasswords), set
+   `EMAIL_DELIVERY_MODE=smtp`, `SMTP_USER` to the Gmail address, and
+   `SMTP_APP_PASSWORD` to the App Password. `EMAIL_FROM` is optional and
+   defaults to the Research Resource Manager name and that Gmail address.
+   Alternatively, set `EMAIL_DELIVERY_MODE=resend`, configure a Resend API key
+   and a sender address on a domain verified with Resend. Set `FRONTEND_ORIGIN`
+   to the URL users will open from the verification email.
 3. Install dependencies with `npm.cmd ci`.
 4. Create the initial administrator account. In PowerShell, set the values for
    the current process and run the script:
@@ -75,11 +89,19 @@ also include `details`. Password hashes are never included in responses.
 Registration is limited to 10 unsuccessful attempts per IP per 15 minutes.
 JWT session tokens use the `JWT_SECRET` and `JWT_EXPIRES_IN` environment
 variables. Existing role-based resource permissions are enforced server-side.
+New accounts can use the application immediately, but email notifications are
+queued only for confirmed addresses. Confirmation links expire after 24 hours;
+authenticated users can request a new link. Mail delivery uses a PostgreSQL
+outbox with retries, and message payloads are encrypted using a key derived
+from `JWT_SECRET`. Keep that secret stable while the outbox contains pending
+messages. Existing accounts are migrated as unconfirmed; users can continue
+using the application and request confirmation from the in-app notice.
 
 ## Endpoints
 
-- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, and
-  `POST /api/auth/logout`
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`,
+  `POST /api/auth/verify-email`, `POST /api/auth/email-verification/resend`,
+  and `POST /api/auth/logout`
 - `GET /api/users` and `PATCH /api/users/:userId` (administrator only)
 - `GET /api/resources`, `GET /api/resources/archived`, and
   `GET /api/resources/:resourceId`
